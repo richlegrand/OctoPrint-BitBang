@@ -1,12 +1,12 @@
 
 # OctoPrint-BitBang
 
-This is an [OctoPrint](https://octoprint.org/) plugin that offers full remote access to your OctoPrint instance including live H.264 video over a single HTTPS shareable link. It uses [BitBang](https://github.com/richlegrand/bitbang) which creates a secure, fast peer-to-peer connection that requires no account, no subscription, port forwarding, tunnel, or VPN.
+This is an [OctoPrint](https://octoprint.org/) plugin that offers full remote access to your OctoPrint instance including live H.264 video over a single HTTPS shareable link. It uses [bitBang](https://github.com/richlegrand/bitbang), which creates a secure, fast peer-to-peer connection that requires no account, no subscription, port forwarding, tunnel, or VPN.
 
 ![BitBang plugin](https://raw.githubusercontent.com/richlegrand/OctoPrint-BitBang/refs/heads/main/assets/octoprint_bitbang.webp)
 
 
-This is part of the [BitBang project](https://github.com/richlegrand/bitbang). 
+This is part of the [bitBang project](https://github.com/richlegrand/bitbang). 
 
 ## What you get
 

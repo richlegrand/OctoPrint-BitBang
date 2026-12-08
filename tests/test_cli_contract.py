@@ -26,6 +26,9 @@ pytestmark = pytest.mark.skipif(not BIN, reason='BITBANG_BIN not set')
 # which is the stronger check anyway.
 PROXY_FLAGS = [
     '-program',
+    # Pins the identity directory; without it a CLI that looks elsewhere first
+    # gives the printer a new URL. Needs bitbang-cli 0.5.4 or later.
+    '-home',
     '-v',
     '-proxy-client-ip',
     '-pin',
@@ -85,14 +88,16 @@ def _run_argv(*positionals):
     A None rc means it was still running at the timeout, which counts as
     accepted -- the CLI rejects argv long before it gets that far.
     """
+    home = tempfile.mkdtemp()
     p = subprocess.Popen(
         [BIN, 'serve', 'proxy', *positionals,
          '-program', 'octoprint',
+         '-home', os.path.join(home, '.bitbang'),
          '-v', '-video-fd', '3', '-proxy-client-ip',
          '-pin', '1234', '-ephemeral'],
         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, text=True,
-        pass_fds=(), env=dict(os.environ, HOME=tempfile.mkdtemp()))
+        pass_fds=(), env=dict(os.environ, HOME=home))
     try:
         out = p.communicate(timeout=20)[0]
         return p.returncode, out

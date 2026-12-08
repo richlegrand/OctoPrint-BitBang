@@ -351,6 +351,16 @@ class BitBangPlugin(
             # target serves OctoPrint directly on the plain device URL.
             args = [go_bin, "serve", "proxy", f"localhost:{port}",
                     "-program", "octoprint",
+                    # Where the identity lives, named rather than looked up.
+                    # bitbang-cli 0.5.4 resolves its directory from
+                    # $STATE_DIRECTORY or $XDG_STATE_HOME before ~/.bitbang;
+                    # the CLIs this plugin bundled before always used
+                    # ~/.bitbang. On a host whose OctoPrint service sets
+                    # either, an upgrade would find no keypair, make a new
+                    # one, and change the printer's URL -- every saved link
+                    # dead. Naming the old directory keeps the identity, and
+                    # with it the URL, where it has always been.
+                    "-home", os.path.expanduser("~/.bitbang"),
                     "-v", "-video-fd", str(child.fileno()),
                     # Always stamp the real browser IP as X-Forwarded-For — standard
                     # reverse-proxy behavior. Without it OctoPrint sees every request

@@ -13,6 +13,9 @@ to install, instead of the plugin silently disappearing.
 
 import asyncio
 import logging
+import os
+import platform
+import sys
 import threading
 
 import flask
@@ -24,10 +27,12 @@ from .camera import detect_camera
 
 _log = logging.getLogger(__name__)
 
-# Soft deps: the WebRTC + FFmpeg stack. Missing FFmpeg 7+ runtime is the
-# most common failure on older 32-bit OctoPi images where PyAV's manylinux
-# wheels don't exist and source builds fall through to a stale system
-# libavformat. Caught here so the plugin still loads in a diagnostic state.
+# Soft deps: the WebRTC + FFmpeg stack. The common failure is 32-bit
+# Raspberry Pi OS installed without the README's one-time rebuild: piwheels'
+# aiortc links newer libraries than Bookworm ships, and the import fails on
+# `libvpx.so.9: cannot open shared object file`. Installing from OctoPrint's
+# update notification skips the README entirely (#17). Caught here so the
+# plugin still loads in a diagnostic state; on_after_startup says what to do.
 _VIDEO_IMPORT_ERROR = None
 try:
     from aiortc import RTCPeerConnection, RTCSessionDescription
@@ -36,15 +41,26 @@ try:
     from .octoprint_adapter import OctoPrintBitBang, force_h264
 except ImportError as e:
     _VIDEO_IMPORT_ERROR = str(e)
-    _log.warning(
-        "BitBang video stack unavailable: %s. "
-        "Plugin will load but video and BitBang remote access are disabled. "
-        "This is usually a missing FFmpeg 7+ runtime — on Raspberry Pi OS "
-        "Bookworm or newer, try `sudo apt install ffmpeg`. On 32-bit OctoPi, "
-        "PyAV has no prebuilt wheel and source builds are fragile; 64-bit "
-        "OctoPi is the smoothest path. See the project README.",
-        e,
-    )
+    _log.warning("BitBang video stack unavailable: %s", e)
+
+_SETUP_URL = "https://github.com/richlegrand/OctoPrint-BitBang#prerequisites"
+
+
+def _video_stack_remedy():
+    """What to do about _VIDEO_IMPORT_ERROR, in words for the log."""
+    if platform.machine() == "armv7l":
+        # The venv's own pip, wherever this OctoPi put the venv: ~/oprint
+        # on older images, /opt/octopi/oprint on 1.1.0.
+        pip = os.path.join(os.path.dirname(sys.executable), "pip")
+        return (
+            "On 32-bit Raspberry Pi OS this is usually the one-time setup step "
+            "being skipped: aiortc and pylibsrtp need rebuilding against the "
+            "system libraries. Run `sudo apt install -y libvpx-dev libopus-dev "
+            f"libsrtp2-dev`, then `{pip} install --no-binary aiortc,pylibsrtp "
+            "--force-reinstall --no-deps aiortc==1.10.1 pylibsrtp==1.0.0`, "
+            f"and restart OctoPrint. Setup steps: {_SETUP_URL}"
+        )
+    return f"Check the setup steps: {_SETUP_URL}"
 
 
 # A PIN must be empty (remote access then gated/off) or at least this many
@@ -87,14 +103,14 @@ class BitBangPlugin(
 
     def on_after_startup(self):
         if _VIDEO_IMPORT_ERROR:
-            # Soft-import failure already logged at module load. Re-log via
-            # the plugin's own logger so it appears under `octoprint_bitbang`
-            # in the OctoPrint UI's log filter as well.
+            # Logged at module load too, but this is the plugin's own logger,
+            # under `octoprint_bitbang` in the OctoPrint UI's log filter, so
+            # it carries what to do.
             self._logger.error(
-                "BitBang video stack unavailable (%s); plugin loaded but "
-                "remote access and video are disabled. See module-level "
-                "warning above for remediation.",
+                "BitBang video stack unavailable (%s), so remote access and "
+                "video are off. %s",
                 _VIDEO_IMPORT_ERROR,
+                _video_stack_remedy(),
             )
             return
         self._probe_picamera2_sensor()

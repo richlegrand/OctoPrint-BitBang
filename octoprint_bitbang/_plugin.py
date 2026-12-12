@@ -84,6 +84,7 @@ class BitBangPlugin(
         self._adapter = None
         self._thread = None
         self._local_pcs = set()  # track local WebRTC peer connections
+        self._local_seq = 0  # numbers them in the log
         self._running = False  # whether the remote-access proxy is live
 
     def on_shutdown(self):
@@ -438,8 +439,17 @@ class BitBangPlugin(
 
         ice_servers = self._adapter.get_ice_servers()
 
+        # Named in every line this session logs. The browser's address
+        # tells IPv4 from IPv6, and the offer's candidate count says whether
+        # the browser sent any (it posts without waiting for gathering).
+        self._local_seq += 1
+        who = f"{flask.request.remote_addr} #{self._local_seq}"
+        self._logger.info(
+            f"[local-video] {who} offer ({offer_sdp.count('a=candidate:')} "
+            f"candidates, ice_servers={len(ice_servers or [])})")
+
         future = asyncio.run_coroutine_threadsafe(
-            self._handle_local_offer(offer_sdp, offer_type, ice_servers), loop
+            self._handle_local_offer(offer_sdp, offer_type, ice_servers, who), loop
         )
         try:
             answer = future.result(timeout=10)
@@ -471,14 +481,18 @@ class BitBangPlugin(
             out.append(line)
         return "\r\n".join(out)
 
-    async def _handle_local_offer(self, offer_sdp, offer_type, ice_servers=None):
+    async def _handle_local_offer(self, offer_sdp, offer_type, ice_servers=None, who="local"):
         offer_sdp = self._strip_non_h264(offer_sdp)
         config = self._adapter._build_rtc_config(ice_servers) if ice_servers else None
         pc = RTCPeerConnection(config) if config else RTCPeerConnection()
         self._local_pcs.add(pc)
 
+        # The Control tab's video used to log nothing either way, so a
+        # session that never connected looked the same in octoprint.log as
+        # one that did (#17). Same form as the bridge's [video-bridge] lines.
         @pc.on("connectionstatechange")
         async def on_state():
+            self._logger.info(f"[local-video] {who} -> {pc.connectionState}")
             if pc.connectionState in ("failed", "closed"):
                 self._local_pcs.discard(pc)
                 await pc.close()

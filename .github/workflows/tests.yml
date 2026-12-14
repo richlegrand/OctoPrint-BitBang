@@ -29,9 +29,11 @@ jobs:
           ref: main
           path: _bitbang-cli
 
+      # Same Go as publish.yml, so the binary tested is the one that ships.
       - uses: actions/setup-go@v5
         with:
-          go-version-file: _bitbang-cli/go.mod
+          go-version: '1.27'
+          check-latest: true
 
       # amd64 only. The release build cross-compiles arm64 and armv7 too,
       # but those cannot run on this runner, and what is being tested is

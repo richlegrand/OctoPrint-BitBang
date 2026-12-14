@@ -25,9 +25,13 @@ jobs:
           ref: ${{ vars.BITBANG_CLI_REF || 'main' }}
           path: _bitbang-cli
 
+      # The Go bitbang-cli's own releases are built with, not its go.mod's go
+      # line: that is only the minimum to build, and 1.25 is out of support,
+      # with standard-library advisories the proxy reaches.
       - uses: actions/setup-go@v5
         with:
-          go-version-file: _bitbang-cli/go.mod
+          go-version: '1.27'
+          check-latest: true
 
       - name: Cross-compile + bundle proxy binaries
         run: ./scripts/build-proxy.sh _bitbang-cli
